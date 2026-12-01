@@ -127,28 +127,22 @@
       <div class="section-heading">
         <div>
           <p class="eyebrow">WORD RANKING</p>
-          <h2>単語ランキング</h2>
-        </div>
-        <img class="section-photo" src="reading.jpg" alt="">
-      </div>
+       <section class="ranking-section">
+  <h2>単語ランキング</h2>
 
-      <div class="ranking-periods">
-        <button class="ranking-period active" type="button" data-ranking-period="all">
-          全期間
-        </button>
-        <button class="ranking-period" type="button" data-ranking-period="month">
-          今月
-        </button>
-      </div>
+  <div class="ranking-controls">
+    <select id="ranking-month">
+      <option value="all">z全期間</option>
+    </select>
 
-      <div class="ranking-controls">
-        <label for="ranking-month">集計する月</label>
-        <input id="ranking-month" type="month">
-      </div>
+    <select id="ranking-mood">
+      <option value="all">すべての日</option>
+      <option value="good">良い日</option>
+      <option value="normal">まぁまぁの日</option>
+      <option value="bad">悪い日</option>
+    </select>
+ king-periods">
 
-      <ol id="word-ranking" class="word-ranking">
-        <li class="ranking-empty">日記を書くと、単語ランキングが表示されるよ。</li>
-      </ol>
 
       <p class="ranking-note">
         ランキングの単語を押すと、その単語が使われた日記を探せるよ。
