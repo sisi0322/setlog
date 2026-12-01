@@ -1,150 +1,103 @@
+```javascript
+"use strict";
 
-const STORAGE_KEY = "penguin-diary-entries-v1";
-const WORD_SETTINGS_KEY = "penguin-diary-word-settings-v1";
+/* =========================
+   保存設定
+========================= */
+
+const ENTRY_STORAGE_KEY = "penguin-diary-entries-v1";
+const WORD_STORAGE_KEY = "penguin-diary-word-settings-v1";
 
 const moodInfo = {
   good: {
-    label: "いい日",
-    image: "mood-good.png"
+    label: "良い日"
   },
   normal: {
-    label: "普通の日",
-    image: "mood-normal.jpg"
+    label: "まぁまぁの日"
   },
   bad: {
-    label: "悪い日",
-    image: "mood-bad.jpg"
+    label: "悪い日"
   }
 };
 
-const today = getLocalDateString(new Date());
-
-let selectedDate = today;
-let selectedMood = null;
-let statsPeriod = "all";
-let rankingPeriod = "all";
-
 let entries = loadEntries();
+
 let wordSettings = loadWordSettings();
 
-const todayDate = document.getElementById("today-date");
-const entryDateInput = document.getElementById("entry-date");
-const moodQuestion = document.getElementById("mood-question");
-const diaryText = document.getElementById("diary-text");
-const saveButton = document.getElementById("save-button");
+let selectedMood = null;
+
+
+/* =========================
+   HTML要素
+========================= */
+
+const diaryDateInput = document.getElementById("diary-date");
+const diaryTextInput = document.getElementById("diary-text");
+const moodButtons = document.querySelectorAll(".mood-button");
+const selectedMoodLabel = document.getElementById("selected-mood-label");
+const saveButton = document.getElementById("save-diary");
+const clearEditorButton = document.getElementById("clear-editor");
 const saveMessage = document.getElementById("save-message");
-const charCount = document.getElementById("char-count");
-const diaryList = document.getElementById("diary-list");
-const rankingMonth = document.getElementById("ranking-month");
+
+const rankingMonthSelect = document.getElementById("ranking-month");
+const rankingMoodSelect = document.getElementById("ranking-mood");
+const rankingList = document.getElementById("word-ranking");
+
+const searchInput = document.getElementById("diary-search");
+const searchButton = document.getElementById("search-button");
+const clearSearchButton = document.getElementById("clear-search");
+const searchResults = document.getElementById("search-results");
+
+const trackedWordInput = document.getElementById("tracked-word-input");
+const addTrackedWordButton = document.getElementById("add-tracked-word");
+const trackedWordList = document.getElementById("tracked-word-list");
+
+const excludedWordInput = document.getElementById("excluded-word-input");
+const addExcludedWordButton = document.getElementById("add-excluded-word");
+const excludedWordList = document.getElementById("excluded-word-list");
+
+const toggleExcludedWordsButton =
+  document.getElementById("toggle-excluded-words");
+
+const excludedWordsContent =
+  document.getElementById("excluded-words-content");
+
+const excludedWordsArrow =
+  document.getElementById("excluded-words-arrow");
+
+const diaryHistory = document.getElementById("diary-history");
+
+const exportBackupButton = document.getElementById("export-backup");
+const importBackupInput = document.getElementById("import-backup");
 const backupMessage = document.getElementById("backup-message");
 
-// 初期設定
-todayDate.textContent = formatDate(today);
-entryDateInput.value = today;
-entryDateInput.max = today;
-rankingMonth.value = today.slice(0, 7);
 
-// 文字数カウント
-diaryText.addEventListener("input", () => {
-  charCount.textContent = `${diaryText.value.length} / 1000`;
+/* =========================
+   除外単語リストの開閉
+========================= */
+
+toggleExcludedWordsButton.addEventListener("click", () => {
+  const isOpen =
+    toggleExcludedWordsButton.getAttribute("aria-expanded") === "true";
+
+  const nextOpen = !isOpen;
+
+  toggleExcludedWordsButton.setAttribute(
+    "aria-expanded",
+    String(nextOpen)
+  );
+
+  excludedWordsContent.classList.toggle("open", nextOpen);
+
+  excludedWordsArrow.textContent = nextOpen ? "▲" : "▼";
 });
 
-// 気分ボタン
-document.querySelectorAll(".mood-button").forEach(button => {
-  button.addEventListener("click", () => {
-    selectMood(button.dataset.mood);
-  });
-});
 
-// 統計期間の切り替え
-document.querySelectorAll(".stats-tab").forEach(button => {
-  button.addEventListener("click", () => {
-    statsPeriod = button.dataset.period;
+/* =========================
+   日付
+========================= */
 
-    document.querySelectorAll(".stats-tab").forEach(tab => {
-      tab.classList.toggle(
-        "active",
-        tab.dataset.period === statsPeriod
-      );
-    });
-
-    renderStats();
-  });
-});
-
-// ランキング期間の切り替え
-document.querySelectorAll(".ranking-period").forEach(button => {
-  button.addEventListener("click", () => {
-    rankingPeriod = button.dataset.rankingPeriod;
-
-    document.querySelectorAll(".ranking-period").forEach(tab => {
-      tab.classList.toggle(
-        "active",
-        tab.dataset.rankingPeriod === rankingPeriod
-      );
-    });
-
-    renderWordRanking();
-  });
-});
-
-// 月を変更したとき
-rankingMonth.addEventListener("change", renderWordRanking);
-
-// 日記保存
-saveButton.addEventListener("click", saveSelectedDate);
-
-// 日付変更
-entryDateInput.addEventListener("change", () => {
-  if (!entryDateInput.value) return;
-
-  if (entryDateInput.value > today) {
-    entryDateInput.value = today;
-    saveMessage.textContent = "未来の日付には日記を作成できないよ。";
-    return;
-  }
-
-  selectedDate = entryDateInput.value;
-  loadSelectedDateIntoEditor();
-});
-
-// 今日に戻る
-document.getElementById("back-to-today").addEventListener("click", () => {
-  selectedDate = today;
-  entryDateInput.value = today;
-  loadSelectedDateIntoEditor();
-});
-
-// 単語登録
-document.getElementById("add-word-setting")
-  .addEventListener("click", addWordSetting);
-
-document.getElementById("word-setting-input")
-  .addEventListener("keydown", event => {
-    if (event.key === "Enter") {
-      addWordSetting();
-    }
-  });
-
-// 単語検索を閉じる
-document.getElementById("close-word-search")
-  .addEventListener("click", () => {
-    document.getElementById("word-search-results").hidden = true;
-  });
-
-// バックアップ
-document.getElementById("export-button").addEventListener("click", exportBackup);
-document.getElementById("import-file").addEventListener("change", importBackup);
-
-// 初回表示
-render();
-
-
-// -----------------------------
-// 日付関係
-// -----------------------------
-
-function getLocalDateString(date) {
+function getLocalDateString(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -152,483 +105,428 @@ function getLocalDateString(date) {
   return `${year}-${month}-${day}`;
 }
 
-function formatDate(dateString) {
-  const [year, month, day] = dateString.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+function getCurrentMonthString() {
+  return getLocalDateString().slice(0, 7);
+}
 
-  return `${year}年${month}月${day}日（${weekdays[date.getDay()]}）`;
+function formatDate(dateString) {
+  const parts = dateString.split("-");
+
+  if (parts.length !== 3) {
+    return dateString;
+  }
+
+  return `${parts[0]}年${Number(parts[1])}月${Number(parts[2])}日`;
 }
 
 
-// -----------------------------
-// 日記データの保存・読み込み
-// -----------------------------
+/* =========================
+   localStorage
+========================= */
 
 function loadEntries() {
   try {
-    const parsed = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) || "[]"
-    );
+    const saved = localStorage.getItem(ENTRY_STORAGE_KEY);
 
-    return Array.isArray(parsed)
-      ? parsed.filter(isValidEntry)
-      : [];
-  } catch {
+    if (!saved) {
+      return [];
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.filter(entry => {
+      return (
+        entry &&
+        typeof entry.date === "string" &&
+        typeof entry.text === "string" &&
+        Object.hasOwn(moodInfo, entry.mood)
+      );
+    });
+  } catch (error) {
+    console.error("日記の読み込みに失敗しました", error);
     return [];
   }
 }
 
-function isValidEntry(entry) {
-  return (
-    entry &&
-    typeof entry.date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(entry.date) &&
-    Object.hasOwn(moodInfo, entry.mood) &&
-    typeof entry.text === "string"
-  );
-}
-
-function persistEntries() {
+function saveEntries() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    localStorage.setItem(
+      ENTRY_STORAGE_KEY,
+      JSON.stringify(entries)
+    );
+
     return true;
-  } catch {
-    saveMessage.textContent =
-      "保存できなかったよ。ブラウザの保存容量を確認してね。";
+  } catch (error) {
+    console.error("日記の保存に失敗しました", error);
+
+    alert(
+      "日記を保存できませんでした。ブラウザの保存容量を確認してください。"
+    );
+
     return false;
   }
 }
 
-
-// -----------------------------
-// 気分の選択
-// -----------------------------
-
-function selectMood(mood) {
-  if (!moodInfo[mood]) return;
-
-  selectedMood = mood;
-
-  document.querySelectorAll(".mood-button").forEach(button => {
-    const active = button.dataset.mood === mood;
-
-    button.classList.toggle("selected", active);
-    button.setAttribute("aria-pressed", active ? "true" : "false");
-  });
-}
-
-
-// -----------------------------
-// 日記の保存
-// -----------------------------
-
-function saveSelectedDate() {
-  if (!selectedMood) {
-    saveMessage.textContent = "先に日記の気分を選んでね。";
-    return;
-  }
-
-  if (selectedDate > today) {
-    saveMessage.textContent = "未来の日付には日記を作成できないよ。";
-    return;
-  }
-
-  const entry = {
-    date: selectedDate,
-    mood: selectedMood,
-    text: diaryText.value.trim()
-  };
-
-  const existingIndex = entries.findIndex(
-    item => item.date === selectedDate
-  );
-
-  if (existingIndex >= 0) {
-    entries[existingIndex] = entry;
-  } else {
-    entries.push(entry);
-  }
-
-  if (!persistEntries()) return;
-
-  saveMessage.textContent =
-    `${formatDate(selectedDate)} の日記を保存したよ！`;
-
-  render();
-}
-
-
-// -----------------------------
-// 日記編集画面に読み込む
-// -----------------------------
-
-function loadSelectedDateIntoEditor() {
-  const entry = entries.find(item => item.date === selectedDate);
-
-  selectedMood = entry ? entry.mood : null;
-
-  document.querySelectorAll(".mood-button").forEach(button => {
-    const active = button.dataset.mood === selectedMood;
-
-    button.classList.toggle("selected", active);
-    button.setAttribute("aria-pressed", active ? "true" : "false");
-  });
-
-  diaryText.value = entry ? entry.text : "";
-  charCount.textContent = `${diaryText.value.length} / 1000`;
-
-  const isToday = selectedDate === today;
-
-  moodQuestion.textContent = isToday
-    ? "今日はどんな一日だった？"
-    : `${formatDate(selectedDate)} はどんな一日だった？`;
-
-  saveButton.textContent = entry
-    ? "日記を更新する"
-    : "日記を保存する";
-
-  saveMessage.textContent = "";
-}
-
-
-// -----------------------------
-// 全体の再描画
-// -----------------------------
-
-function render() {
-  renderStats();
-  renderWordRanking();
-  renderWordSettings();
-  renderHistory();
-  loadSelectedDateIntoEditor();
-}
-
-
-// -----------------------------
-// 日記の気分集計
-// -----------------------------
-
-function renderStats() {
-  const month = today.slice(0, 7);
-
-  const targetEntries = statsPeriod === "month"
-    ? entries.filter(entry => entry.date.startsWith(month))
-    : entries;
-
-  const counts = {
-    good: 0,
-    normal: 0,
-    bad: 0
-  };
-
-  targetEntries.forEach(entry => {
-    counts[entry.mood]++;
-  });
-
-  document.getElementById("good-count").textContent = counts.good;
-  document.getElementById("normal-count").textContent = counts.normal;
-  document.getElementById("bad-count").textContent = counts.bad;
-
-  document.getElementById("stats-caption").textContent =
-    statsPeriod === "month"
-      ? `${month.replace("-", "年")}月の記録`
-      : "これまでの全記録";
-}
-
-
-// -----------------------------
-// 単語の抽出
-// -----------------------------
-
-function extractWords(text) {
-  const normalized = (text || "")
-    .toLocaleLowerCase("ja")
-    .replace(
-      /[！!？?。、,.「」『』（）()［］【】…・〜～\n\r\t]/g,
-      " "
-    );
-
-  const stopWords = new Set([
-    "する", "いる", "ある", "なる", "こと", "もの", "これ", "それ",
-    "ため", "よう", "さん", "今日", "昨日", "明日", "自分", "私",
-    "僕", "あなた", "そして", "でも", "から", "まで", "ので",
-    "のに", "です", "ます", "した", "して", "だった", "けど",
-    "など", "ここ", "そこ", "とても", "ちょっと", "何", "何か",
-    "思う", "感じ", "みたい", "あと", "今回", "全部"
-  ]);
-
-  // 日本語の単語分割に対応したブラウザではこちらを使用
-  if (typeof Intl !== "undefined" && Intl.Segmenter) {
-    const segmenter = new Intl.Segmenter("ja", {
-      granularity: "word"
-    });
-
-    return [...segmenter.segment(normalized)]
-      .filter(part => part.isWordLike)
-      .map(part => part.segment.trim())
-      .filter(word =>
-        word.length >= 2 &&
-        !stopWords.has(word) &&
-        !/^[0-9０-９]+$/.test(word)
-      );
-  }
-
-  // Segmenter非対応ブラウザ用
-  const matches = normalized.match(
-    /[一-龠々〆ヵヶぁ-ゖァ-ヺー]{2,}|[a-z]{2,}/g
-  ) || [];
-
-  return matches.filter(word => !stopWords.has(word));
-}
-
-
-// -----------------------------
-// 単語ランキング
-// -----------------------------
-
-function renderWordRanking() {
-  const month = rankingMonth.value;
-  const list = document.getElementById("word-ranking");
-
-  list.replaceChildren();
-
-  let targetEntries = entries;
-
-  // 今月ランキング
-  if (rankingPeriod === "month") {
-    if (!month) {
-      addRankingEmpty(list, "集計する月を選んでね。");
-      return;
-    }
-
-    targetEntries = entries.filter(entry =>
-      entry.date.startsWith(month)
-    );
-  }
-
-  const counts = new Map();
-  const excluded = new Set(wordSettings.excludedWords);
-
-  // 日記から単語を集計
-  targetEntries.forEach(entry => {
-    extractWords(entry.text).forEach(word => {
-      if (excluded.has(word)) return;
-
-      counts.set(word, (counts.get(word) || 0) + 1);
-    });
-  });
-
-  // 手動登録した単語もランキングに加える
-  wordSettings.trackedWords.forEach(word => {
-    if (excluded.has(word)) return;
-
-    if (!counts.has(word)) {
-      counts.set(word, countWordInEntries(word, targetEntries));
-    }
-  });
-
-  const ranking = [...counts.entries()]
-    .sort((a, b) =>
-      b[1] - a[1] ||
-      a[0].localeCompare(b[0], "ja")
-    )
-    .slice(0, 30);
-
-  if (ranking.length === 0) {
-    addRankingEmpty(
-      list,
-      "まだランキングに表示できる単語がないよ。"
-    );
-    return;
-  }
-
-  ranking.forEach(([word, count], index) => {
-    const item = document.createElement("li");
-
-    const number = document.createElement("span");
-    number.className = "rank-number";
-    number.textContent = index + 1;
-
-    const label = document.createElement("span");
-    label.className = "rank-word";
-    label.textContent = word;
-
-    const total = document.createElement("span");
-    total.className = "rank-count";
-    total.textContent = `${count}回`;
-
-    item.append(number, label, total);
-
-    item.addEventListener("click", () => {
-      searchWordInDiaries(word);
-    });
-
-    list.append(item);
-  });
-}
-
-function addRankingEmpty(list, message) {
-  const item = document.createElement("li");
-
-  item.className = "ranking-empty";
-  item.textContent = message;
-
-  list.append(item);
-}
-
-
-// -----------------------------
-// 登録単語の出現回数
-// -----------------------------
-
-function countWordInEntries(word, targetEntries) {
-  let total = 0;
-
-  const target = word.toLocaleLowerCase("ja");
-
-  if (!target) return 0;
-
-  targetEntries.forEach(entry => {
-    const text = (entry.text || "").toLocaleLowerCase("ja");
-    let position = 0;
-
-    while (true) {
-      const found = text.indexOf(target, position);
-
-      if (found === -1) break;
-
-      total++;
-      position = found + target.length;
-    }
-  });
-
-  return total;
-}
-
-
-// -----------------------------
-// 単語設定の読み込み・保存
-// -----------------------------
-
 function loadWordSettings() {
+  const defaultSettings = {
+    trackedWords: [],
+    excludedWords: []
+  };
+
   try {
-    const saved = JSON.parse(
-      localStorage.getItem(WORD_SETTINGS_KEY) || "{}"
-    );
+    const saved = localStorage.getItem(WORD_STORAGE_KEY);
+
+    if (!saved) {
+      return defaultSettings;
+    }
+
+    const parsed = JSON.parse(saved);
 
     return {
-      trackedWords: Array.isArray(saved.trackedWords)
-        ? saved.trackedWords
+      trackedWords: Array.isArray(parsed.trackedWords)
+        ? parsed.trackedWords.filter(word => typeof word === "string")
         : [],
-      excludedWords: Array.isArray(saved.excludedWords)
-        ? saved.excludedWords
+
+      excludedWords: Array.isArray(parsed.excludedWords)
+        ? parsed.excludedWords.filter(word => typeof word === "string")
         : []
     };
-  } catch {
-    return {
-      trackedWords: [],
-      excludedWords: []
-    };
+  } catch (error) {
+    console.error("単語設定の読み込みに失敗しました", error);
+    return defaultSettings;
   }
 }
 
 function saveWordSettings() {
   try {
     localStorage.setItem(
-      WORD_SETTINGS_KEY,
+      WORD_STORAGE_KEY,
       JSON.stringify(wordSettings)
     );
+
     return true;
-  } catch {
-    document.getElementById("word-setting-message").textContent =
-      "単語設定を保存できなかったよ。";
+  } catch (error) {
+    console.error("単語設定の保存に失敗しました", error);
+    alert("単語設定を保存できませんでした。");
     return false;
   }
 }
 
+
+/* =========================
+   気分選択
+========================= */
+
+function selectMood(mood) {
+  if (!Object.hasOwn(moodInfo, mood)) {
+    return;
+  }
+
+  selectedMood = mood;
+
+  moodButtons.forEach(button => {
+    button.classList.toggle(
+      "selected",
+      button.dataset.mood === mood
+    );
+  });
+
+  selectedMoodLabel.textContent = moodInfo[mood].label;
+}
+
+moodButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    selectMood(button.dataset.mood);
+  });
+});
+
+
+/* =========================
+   日記編集欄
+========================= */
+
+function loadEntryIntoEditor(date) {
+  const entry = entries.find(item => item.date === date);
+
+  diaryDateInput.value = date;
+
+  if (entry) {
+    diaryTextInput.value = entry.text;
+    selectMood(entry.mood);
+
+    saveMessage.textContent =
+      `${formatDate(date)}の日記を編集中`;
+  } else {
+    diaryTextInput.value = "";
+    selectedMood = null;
+
+    moodButtons.forEach(button => {
+      button.classList.remove("selected");
+    });
+
+    selectedMoodLabel.textContent = "気分を選んでね";
+
+    saveMessage.textContent =
+      `${formatDate(date)}の日記を書く`;
+  }
+}
+
+function clearEditor() {
+  diaryTextInput.value = "";
+  selectedMood = null;
+
+  moodButtons.forEach(button => {
+    button.classList.remove("selected");
+  });
+
+  selectedMoodLabel.textContent = "気分を選んでね";
+  saveMessage.textContent = "入力をクリアしました";
+}
+
+
+/* =========================
+   日記保存
+========================= */
+
+function saveDiary() {
+  const date = diaryDateInput.value;
+  const text = diaryTextInput.value.trim();
+
+  if (!date) {
+    alert("日付を選んでください。");
+    return;
+  }
+
+  if (!selectedMood) {
+    alert("今日の気分を選んでください。");
+    return;
+  }
+
+  if (!text) {
+    alert("日記を書いてください。");
+    return;
+  }
+
+  const existingIndex = entries.findIndex(
+    entry => entry.date === date
+  );
+
+  const newEntry = {
+    date,
+    mood: selectedMood,
+    text
+  };
+
+  if (existingIndex >= 0) {
+    entries[existingIndex] = newEntry;
+  } else {
+    entries.push(newEntry);
+  }
+
+  if (!saveEntries()) {
+    return;
+  }
+
+  saveMessage.textContent = "日記を保存しました";
+
+  renderAll();
+}
+
+saveButton.addEventListener("click", saveDiary);
+
+clearEditorButton.addEventListener("click", clearEditor);
+
+diaryDateInput.addEventListener("change", () => {
+  if (diaryDateInput.value) {
+    loadEntryIntoEditor(diaryDateInput.value);
+  }
+});
+
+
+/* =========================
+   気分別集計
+========================= */
+
+function countMoods(entryList) {
+  const result = {
+    total: entryList.length,
+    good: 0,
+    normal: 0,
+    bad: 0
+  };
+
+  entryList.forEach(entry => {
+    if (Object.hasOwn(result, entry.mood)) {
+      result[entry.mood]++;
+    }
+  });
+
+  return result;
+}
+
+function renderStats() {
+  const allStats = countMoods(entries);
+
+  document.getElementById("total-days").textContent =
+    allStats.total;
+
+  document.getElementById("good-days").textContent =
+    allStats.good;
+
+  document.getElementById("normal-days").textContent =
+    allStats.normal;
+
+  document.getElementById("bad-days").textContent =
+    allStats.bad;
+
+  const currentMonth = getCurrentMonthString();
+
+  const monthEntries = entries.filter(entry =>
+    entry.date.startsWith(currentMonth)
+  );
+
+  const monthStats = countMoods(monthEntries);
+
+  document.getElementById("month-total-days").textContent =
+    monthStats.total;
+
+  document.getElementById("month-good-days").textContent =
+    monthStats.good;
+
+  document.getElementById("month-normal-days").textContent =
+    monthStats.normal;
+
+  document.getElementById("month-bad-days").textContent =
+    monthStats.bad;
+}
+
+
+/* =========================
+   単語抽出
+========================= */
+
+const stopWords = new Set([
+  "これ", "それ", "あれ", "ここ", "そこ", "あそこ",
+  "こと", "もの", "ため", "よう", "ところ",
+  "私", "わたし", "僕", "ぼく", "自分",
+  "今日", "昨日", "明日", "今", "今回",
+  "です", "ます", "でした", "ません",
+  "する", "した", "して", "いる", "ある",
+  "なる", "なった", "なって",
+  "思う", "思った", "感じ", "感じた",
+  "そして", "でも", "だから", "けど",
+  "とか", "など", "まで", "から",
+  "より", "だけ", "また", "もう",
+  "とても", "少し", "ちょっと",
+  "ない", "なく", "ある", "いる",
+  "さん", "ちゃん", "くん",
+  "笑", "www", "笑笑"
+]);
+
 function normalizeWord(word) {
-  return word.trim().toLocaleLowerCase("ja");
+  return String(word)
+    .trim()
+    .toLowerCase()
+    .replace(/[。、！？!?「」『』（）()［］\[\]{}〈〉《》…・,.:;'"`~]/g, "");
+}
+
+function extractWords(text) {
+  const normalizedText = String(text || "")
+    .replace(/\n/g, " ")
+    .trim();
+
+  if (!normalizedText) {
+    return [];
+  }
+
+  let words = [];
+
+  if (typeof Intl !== "undefined" && Intl.Segmenter) {
+    const segmenter = new Intl.Segmenter("ja", {
+      granularity: "word"
+    });
+
+    for (const segment of segmenter.segment(normalizedText)) {
+      if (segment.isWordLike) {
+        words.push(segment.segment);
+      }
+    }
+  } else {
+    words = normalizedText.match(
+      /[一-龯々〆ヵヶ]+|[ぁ-ん]+|[ァ-ヶー]+|[a-zA-Z0-9]+/g
+    ) || [];
+  }
+
+  return words
+    .map(normalizeWord)
+    .filter(word => {
+      if (!word) return false;
+      if (word.length < 2) return false;
+      if (stopWords.has(word)) return false;
+      if (wordSettings.excludedWords.includes(word)) return false;
+
+      return true;
+    });
 }
 
 
-// -----------------------------
-// 単語の追加
-// -----------------------------
+/* =========================
+   ランキングの月選択
+========================= */
 
-function addWordSetting() {
-  const input = document.getElementById("word-setting-input");
-  const type = document.getElementById("word-setting-type").value;
-  const message = document.getElementById("word-setting-message");
+function renderRankingMonthOptions() {
+  const currentValue = rankingMonthSelect.value;
 
-  const word = normalizeWord(input.value);
+  const months = [
+    ...new Set(
+      entries.map(entry => entry.date.slice(0, 7))
+    )
+  ].sort().reverse();
 
-  if (!word) {
-    message.textContent = "単語を入力してね。";
-    return;
+  rankingMonthSelect.innerHTML = "";
+
+  const allOption = document.createElement("option");
+  allOption.value = "all";
+  allOption.textContent = "全期間";
+
+  rankingMonthSelect.appendChild(allOption);
+
+  months.forEach(month => {
+    const option = document.createElement("option");
+
+    option.value = month;
+    option.textContent =
+      month.replace("-", "年") + "月";
+
+    rankingMonthSelect.appendChild(option);
+  });
+
+  if (
+    currentValue === "all" ||
+    months.includes(currentValue)
+  ) {
+    rankingMonthSelect.value = currentValue;
+  } else {
+    rankingMonthSelect.value = "all";
   }
-
-  const targetList = type === "exclude"
-    ? wordSettings.excludedWords
-    : wordSettings.trackedWords;
-
-  const otherList = type === "exclude"
-    ? wordSettings.trackedWords
-    : wordSettings.excludedWords;
-
-  if (targetList.includes(word)) {
-    message.textContent = "その単語はすでに登録されているよ。";
-    return;
-  }
-
-  // 反対の設定に同じ単語があれば移動する
-  const otherIndex = otherList.indexOf(word);
-
-  if (otherIndex >= 0) {
-    otherList.splice(otherIndex, 1);
-  }
-
-  targetList.push(word);
-
-  if (!saveWordSettings()) return;
-
-  input.value = "";
-
-  message.textContent = type === "exclude"
-    ? `「${word}」をランキングから除外したよ。`
-    : `「${word}」をランキングに追加したよ。`;
-
-  renderWordSettings();
-  renderWordRanking();
 }
 
 
-// -----------------------------
-// 単語設定の表示
-// -----------------------------
-
-function renderWordSettings() {
-  renderWordSettingList(
-    "tracked-word-list",
-    wordSettings.trackedWords,
-    "track"
-  );
-
-  renderWordSettingList(
-    "excluded-word-list",
-    wordSettings.excludedWords,
-    "exclude"
-  );
-}
+/* =========================
+   単語ランキングTop 10
+========================= */
 
 function renderRanking() {
-  const rankingList = document.getElementById("word-ranking");
-  const selectedMonth = document.getElementById("ranking-month").value;
-  const selectedMood = document.getElementById("ranking-mood").value;
-
   rankingList.innerHTML = "";
 
-  let filteredEntries = entries.filter(entry => {
+  const selectedMonth = rankingMonthSelect.value;
+  const selectedMood = rankingMoodSelect.value;
+
+  const filteredEntries = entries.filter(entry => {
     const monthMatches =
       selectedMonth === "all" ||
       entry.date.startsWith(selectedMonth);
@@ -642,6 +540,7 @@ function renderRanking() {
 
   const wordCounts = {};
 
+  // 日記から単語を集計
   filteredEntries.forEach(entry => {
     const words = extractWords(entry.text);
 
@@ -650,414 +549,569 @@ function renderRanking() {
     });
   });
 
-  // 設定した単語もランキング対象にする
-  if (wordSettings && wordSettings.trackedWords) {
-    wordSettings.trackedWords.forEach(word => {
-      if (!(word in wordCounts)) {
-        wordCounts[word] = 0;
+  // 登録単語もランキングに含める
+  wordSettings.trackedWords.forEach(word => {
+    const normalizedWord = normalizeWord(word);
+
+    if (
+      !normalizedWord ||
+      wordSettings.excludedWords.includes(normalizedWord)
+    ) {
+      return;
+    }
+
+    let count = 0;
+
+    filteredEntries.forEach(entry => {
+      const text = entry.text.toLowerCase();
+      const target = normalizedWord.toLowerCase();
+
+      let position = 0;
+
+      while (
+        target &&
+        (position = text.indexOf(target, position)) !== -1
+      ) {
+        count++;
+        position += target.length;
       }
     });
-  }
+
+    wordCounts[normalizedWord] = count;
+  });
+
+  // 除外単語を取り除く
+  wordSettings.excludedWords.forEach(word => {
+    delete wordCounts[normalizeWord(word)];
+  });
 
   const ranking = Object.entries(wordCounts)
-    .sort((a, b) => b[1] - a[1])
+    .filter(([word]) => word.length > 0)
+    .sort((a, b) => {
+      if (b[1] !== a[1]) {
+        return b[1] - a[1];
+      }
+
+      return a[0].localeCompare(b[0], "ja");
+    })
     .slice(0, 10);
 
   if (ranking.length === 0) {
-    rankingList.innerHTML = "<li>まだ単語がありません</li>";
+    const empty = document.createElement("li");
+
+    empty.className = "empty-message";
+    empty.textContent =
+      "まだランキングに表示できる単語がありません";
+
+    rankingList.appendChild(empty);
     return;
   }
 
   ranking.forEach(([word, count], index) => {
-    const li = document.createElement("li");
+    const item = document.createElement("li");
 
-    li.innerHTML = `
-      <span class="ranking-number">${index + 1}</span>
-      <span class="ranking-word"></span>
-      <span class="ranking-count">${count}回</span>
-    `;
+    const number = document.createElement("span");
+    number.className = "ranking-number";
+    number.textContent = index + 1;
 
-    li.querySelector(".ranking-word").textContent = word;
+    const wordElement = document.createElement("span");
+    wordElement.className = "ranking-word";
+    wordElement.textContent = word;
 
-    li.addEventListener("click", () => {
+    const countElement = document.createElement("span");
+    countElement.className = "ranking-count";
+    countElement.textContent = `${count}回`;
+
+    item.appendChild(number);
+    item.appendChild(wordElement);
+    item.appendChild(countElement);
+
+    item.addEventListener("click", () => {
       searchDiariesByWord(word);
     });
 
-    rankingList.appendChild(li);
+    rankingList.appendChild(item);
   });
 }
 
-// -----------------------------
-// 単語設定の編集
-// -----------------------------
+rankingMonthSelect.addEventListener("change", renderRanking);
+rankingMoodSelect.addEventListener("change", renderRanking);
 
-function editWordSetting(oldWord, type) {
-  const newValue = prompt("単語を編集する", oldWord);
 
-  if (newValue === null) return;
+/* =========================
+   日記検索
+========================= */
 
-  const newWord = normalizeWord(newValue);
+function renderSearchResults(results, searchWord) {
+  searchResults.innerHTML = "";
 
-  if (!newWord) {
-    alert("空の単語は登録できないよ。");
+  if (results.length === 0) {
+    const empty = document.createElement("p");
+
+    empty.className = "empty-message";
+    empty.textContent =
+      `「${searchWord}」を含む日記は見つかりませんでした`;
+
+    searchResults.appendChild(empty);
     return;
   }
 
-  const list = type === "exclude"
-    ? wordSettings.excludedWords
-    : wordSettings.trackedWords;
+  results.forEach(entry => {
+    const card = document.createElement("article");
+    card.className = "search-result";
 
-  if (list.includes(newWord) && newWord !== oldWord) {
-    alert("その単語はすでに登録されているよ。");
-    return;
-  }
+    const title = document.createElement("h3");
+    title.textContent = formatDate(entry.date);
 
-  const index = list.indexOf(oldWord);
+    const mood = document.createElement("p");
+    mood.className = "result-mood";
+    mood.textContent = moodInfo[entry.mood].label;
 
-  if (index >= 0) {
-    list[index] = newWord;
-  }
+    const text = document.createElement("p");
+    text.textContent = entry.text;
 
-  if (!saveWordSettings()) return;
+    card.appendChild(title);
+    card.appendChild(mood);
+    card.appendChild(text);
 
-  renderWordSettings();
-  renderWordRanking();
+    searchResults.appendChild(card);
+  });
 }
 
+function searchDiariesByWord(word) {
+  const searchWord = String(word || "").trim();
 
-// -----------------------------
-// 単語設定の削除
-// -----------------------------
+  if (!searchWord) {
+    return;
+  }
 
-function deleteWordSetting(word, type) {
-  const list = type === "exclude"
-    ? wordSettings.excludedWords
-    : wordSettings.trackedWords;
+  searchInput.value = searchWord;
+
+  const results = entries
+    .filter(entry =>
+      entry.text.toLowerCase().includes(searchWord.toLowerCase())
+    )
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  renderSearchResults(results, searchWord);
+
+  searchResults.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+}
+
+function runSearch() {
+  const word = searchInput.value.trim();
+
+  if (!word) {
+    searchResults.innerHTML = "";
+    return;
+  }
+
+  searchDiariesByWord(word);
+}
+
+searchButton.addEventListener("click", runSearch);
+
+searchInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    runSearch();
+  }
+});
+
+clearSearchButton.addEventListener("click", () => {
+  searchInput.value = "";
+  searchResults.innerHTML = "";
+});
+
+
+/* =========================
+   単語設定
+========================= */
+
+function addWordToList(type, value) {
+  const word = normalizeWord(value);
+
+  if (!word) {
+    alert("単語を入力してください。");
+    return;
+  }
+
+  const list =
+    type === "tracked"
+      ? wordSettings.trackedWords
+      : wordSettings.excludedWords;
+
+  if (list.includes(word)) {
+    alert("その単語はすでに登録されています。");
+    return;
+  }
+
+  list.push(word);
+
+  if (!saveWordSettings()) {
+    list.pop();
+    return;
+  }
+
+  renderAll();
+}
+
+function removeWordFromList(type, word) {
+  const list =
+    type === "tracked"
+      ? wordSettings.trackedWords
+      : wordSettings.excludedWords;
 
   const index = list.indexOf(word);
 
-  if (index < 0) return;
-
-  if (!confirm(`「${word}」の設定を削除する？`)) {
+  if (index === -1) {
     return;
   }
 
   list.splice(index, 1);
 
-  if (!saveWordSettings()) return;
-
-  renderWordSettings();
-  renderWordRanking();
+  saveWordSettings();
+  renderAll();
 }
 
+function renderWordSettings() {
+  trackedWordList.innerHTML = "";
+  excludedWordList.innerHTML = "";
 
-// -----------------------------
-// 単語を含む日記を検索
-// -----------------------------
-
-function searchWordInDiaries(word) {
-  const results = entries
-    .filter(entry =>
-      (entry.text || "")
-        .toLocaleLowerCase("ja")
-        .includes(word.toLocaleLowerCase("ja"))
-    )
-    .sort((a, b) => b.date.localeCompare(a.date));
-
-  const container = document.getElementById("word-search-results");
-  const title = document.getElementById("word-search-title");
-  const list = document.getElementById("word-search-list");
-
-  title.textContent = `「${word}」を含む日記`;
-  list.replaceChildren();
-
-  if (results.length === 0) {
-    const empty = document.createElement("p");
-
-    empty.className = "word-search-empty";
-    empty.textContent = "この単語が含まれる日記はまだないよ。";
-
-    list.append(empty);
-  } else {
-    results.forEach(entry => {
-      const article = document.createElement("div");
-      article.className = "word-search-entry";
-
-      const date = document.createElement("p");
-      date.className = "search-entry-date";
-      date.textContent = formatDate(entry.date);
-
-      const text = document.createElement("p");
-      text.textContent = entry.text;
-
-      const editButton = document.createElement("button");
-      editButton.className = "small-button";
-      editButton.type = "button";
-      editButton.textContent = "日記を編集";
-
-      editButton.addEventListener("click", () => {
-        selectedDate = entry.date;
-        entryDateInput.value = entry.date;
-        loadSelectedDateIntoEditor();
-
-        document.querySelector(".today-panel").scrollIntoView({
-          behavior: "smooth"
-        });
-      });
-
-      article.append(date, text, editButton);
-      list.append(article);
-    });
-  }
-
-  container.hidden = false;
-
-  container.scrollIntoView({
-    behavior: "smooth",
-    block: "nearest"
-  });
-}
-
-
-// -----------------------------
-// 日記履歴の表示
-// -----------------------------
-
-function renderHistory() {
-  const sorted = [...entries].sort(
-    (a, b) => b.date.localeCompare(a.date)
+  renderSettingWordList(
+    wordSettings.trackedWords,
+    trackedWordList,
+    "tracked"
   );
 
-  document.getElementById("history-count").textContent =
-    `${entries.length}件`;
+  renderSettingWordList(
+    wordSettings.excludedWords,
+    excludedWordList,
+    "excluded"
+  );
+}
 
-  diaryList.replaceChildren();
+function renderSettingWordList(words, container, type) {
+  if (words.length === 0) {
+    const empty = document.createElement("li");
 
-  if (sorted.length === 0) {
-    const empty = document.createElement("p");
+    empty.textContent = "まだ登録されていません";
+    container.appendChild(empty);
 
-    empty.className = "empty-state";
-    empty.textContent =
-      "まだ日記がありません。今日の出来事を残してみよう！";
-
-    diaryList.append(empty);
     return;
   }
 
-  sorted.forEach(entry => {
-    const mood = moodInfo[entry.mood];
+  words.forEach(word => {
+    const item = document.createElement("li");
 
-    const article = document.createElement("article");
-    article.className = "diary-entry";
+    const wordText = document.createElement("span");
+    wordText.textContent = word;
 
-    const face = document.createElement("img");
-    face.className = "entry-face";
-    face.src = mood.image;
-    face.alt = `${mood.label}の写真`;
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.textContent = "×";
+
+    removeButton.setAttribute(
+      "aria-label",
+      `${word}を削除`
+    );
+
+    removeButton.addEventListener("click", () => {
+      removeWordFromList(type, word);
+    });
+
+    item.appendChild(wordText);
+    item.appendChild(removeButton);
+
+    container.appendChild(item);
+  });
+}
+
+addTrackedWordButton.addEventListener("click", () => {
+  addWordToList("tracked", trackedWordInput.value);
+  trackedWordInput.value = "";
+});
+
+trackedWordInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    addTrackedWordButton.click();
+  }
+});
+
+addExcludedWordButton.addEventListener("click", () => {
+  addWordToList("excluded", excludedWordInput.value);
+  excludedWordInput.value = "";
+});
+
+excludedWordInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    addExcludedWordButton.click();
+  }
+});
+
+
+/* =========================
+   日記一覧
+========================= */
+
+function renderDiaryHistory() {
+  diaryHistory.innerHTML = "";
+
+  const sortedEntries = [...entries].sort(
+    (a, b) => b.date.localeCompare(a.date)
+  );
+
+  if (sortedEntries.length === 0) {
+    const empty = document.createElement("p");
+
+    empty.className = "empty-message";
+    empty.textContent = "まだ日記がありません";
+
+    diaryHistory.appendChild(empty);
+    return;
+  }
+
+  sortedEntries.forEach(entry => {
+    const item = document.createElement("article");
+    item.className = "history-item";
 
     const content = document.createElement("div");
 
-    const date = document.createElement("p");
-    date.className = "entry-date";
-    date.textContent = formatDate(entry.date);
+    const title = document.createElement("h3");
+    title.textContent = formatDate(entry.date);
 
-    const moodLabel = document.createElement("p");
-    moodLabel.className = "entry-mood";
-    moodLabel.textContent = mood.label;
+    const mood = document.createElement("p");
+    mood.className = "history-mood";
+    mood.textContent = moodInfo[entry.mood].label;
 
     const text = document.createElement("p");
-    text.className = "entry-text";
-    text.textContent = entry.text || "（コメントなし）";
+    text.textContent = entry.text;
 
-    content.append(date, moodLabel, text);
+    content.appendChild(title);
+    content.appendChild(mood);
+    content.appendChild(text);
 
     const actions = document.createElement("div");
-    actions.className = "entry-actions";
+    actions.className = "history-actions";
 
     const editButton = document.createElement("button");
-    editButton.className = "small-button";
     editButton.type = "button";
     editButton.textContent = "編集";
 
     editButton.addEventListener("click", () => {
-      editEntry(entry.date);
+      loadEntryIntoEditor(entry.date);
+
+      document.querySelector(".diary-card").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
     });
 
     const deleteButton = document.createElement("button");
-    deleteButton.className = "small-button";
     deleteButton.type = "button";
+    deleteButton.className = "delete-button";
     deleteButton.textContent = "削除";
 
     deleteButton.addEventListener("click", () => {
-      deleteEntry(entry.date);
+      deleteDiary(entry.date);
     });
 
-    actions.append(editButton, deleteButton);
-    article.append(face, content, actions);
+    actions.appendChild(editButton);
+    actions.appendChild(deleteButton);
 
-    diaryList.append(article);
+    item.appendChild(content);
+    item.appendChild(actions);
+
+    diaryHistory.appendChild(item);
   });
 }
 
-
-// -----------------------------
-// 日記履歴から編集
-// -----------------------------
-
-function editEntry(date) {
+function deleteDiary(date) {
   const entry = entries.find(item => item.date === date);
 
-  if (!entry) return;
-
-  selectedDate = entry.date;
-  entryDateInput.value = entry.date;
-
-  loadSelectedDateIntoEditor();
-
-  document.querySelector(".today-panel").scrollIntoView({
-    behavior: "smooth"
-  });
-}
-
-
-// -----------------------------
-// 日記の削除
-// -----------------------------
-
-function deleteEntry(date) {
-  if (!confirm(`${formatDate(date)} の日記を削除する？`)) {
+  if (!entry) {
     return;
   }
 
-  entries = entries.filter(entry => entry.date !== date);
+  const confirmed = confirm(
+    `${formatDate(date)}の日記を削除しますか？`
+  );
 
-  if (!persistEntries()) return;
-
-  if (date === selectedDate) {
-    loadSelectedDateIntoEditor();
+  if (!confirmed) {
+    return;
   }
 
-  saveMessage.textContent = "日記を削除したよ。";
+  entries = entries.filter(item => item.date !== date);
 
-  render();
+  if (!saveEntries()) {
+    return;
+  }
+
+  if (diaryDateInput.value === date) {
+    clearEditor();
+  }
+
+  renderAll();
 }
 
 
-// -----------------------------
-// バックアップの書き出し
-// -----------------------------
+/* =========================
+   バックアップ保存
+========================= */
 
 function exportBackup() {
-  const backup = {
+  const backupData = {
     app: "penguin-diary",
-    version: 2,
+    version: 1,
     exportedAt: new Date().toISOString(),
     entries,
     wordSettings
   };
 
+  const json = JSON.stringify(backupData, null, 2);
+
   const blob = new Blob(
-    [JSON.stringify(backup, null, 2)],
+    [json],
     { type: "application/json" }
   );
 
   const url = URL.createObjectURL(blob);
+
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `penguin-diary-backup-${today}.json`;
+  link.download =
+    `penguin-diary-backup-${getLocalDateString()}.json`;
 
-  document.body.append(link);
+  document.body.appendChild(link);
   link.click();
   link.remove();
 
   URL.revokeObjectURL(url);
 
-  backupMessage.textContent =
-    "日記と単語設定のバックアップを書き出したよ！";
+  backupMessage.textContent = "バックアップを作成しました";
 }
 
+exportBackupButton.addEventListener("click", exportBackup);
 
-// -----------------------------
-// バックアップの読み込み
-// -----------------------------
 
-async function importBackup(event) {
-  const file = event.target.files && event.target.files[0];
+/* =========================
+   バックアップ読み込み
+========================= */
 
-  if (!file) return;
+importBackupInput.addEventListener("change", async event => {
+  const file = event.target.files[0];
+
+  if (!file) {
+    return;
+  }
 
   try {
-    const parsed = JSON.parse(await file.text());
+    const text = await file.text();
+    const data = JSON.parse(text);
 
-    const importedEntries = Array.isArray(parsed)
-      ? parsed
-      : parsed.entries;
-
-    if (
-      !Array.isArray(importedEntries) ||
-      !importedEntries.every(isValidEntry)
-    ) {
-      throw new Error("バックアップの形式が違います。");
+    if (!data || !Array.isArray(data.entries)) {
+      throw new Error("バックアップの形式が正しくありません");
     }
 
-    const importedSettings = parsed.wordSettings || {
-      trackedWords: [],
-      excludedWords: []
-    };
+    const importedEntries = data.entries.filter(entry => {
+      return (
+        entry &&
+        typeof entry.date === "string" &&
+        typeof entry.text === "string" &&
+        Object.hasOwn(moodInfo, entry.mood)
+      );
+    });
 
-    if (
-      !Array.isArray(importedSettings.trackedWords) ||
-      !Array.isArray(importedSettings.excludedWords)
-    ) {
-      throw new Error("単語設定の形式が違います。");
-    }
+    const confirmed = confirm(
+      "バックアップの日記を読み込みます。\n" +
+      "同じ日付の日記はバックアップの内容で上書きされます。\n" +
+      "続けますか？"
+    );
 
-    if (!confirm(
-      "バックアップの内容を現在の日記に追加・統合します。同じ日付の日記はバックアップ側で上書きされます。単語設定もバックアップの内容に置き換えます。続ける？"
-    )) {
+    if (!confirmed) {
+      importBackupInput.value = "";
       return;
     }
 
-    const merged = new Map(
-      entries.map(entry => [entry.date, entry])
-    );
+    const mergedEntries = new Map();
 
-    importedEntries.forEach(entry => {
-      merged.set(entry.date, {
-        date: entry.date,
-        mood: entry.mood,
-        text: entry.text.slice(0, 1000)
-      });
+    entries.forEach(entry => {
+      mergedEntries.set(entry.date, entry);
     });
 
-    entries = [...merged.values()].sort(
-      (a, b) => a.date.localeCompare(b.date)
-    );
+    importedEntries.forEach(entry => {
+      mergedEntries.set(entry.date, entry);
+    });
 
-    wordSettings = {
-      trackedWords: importedSettings.trackedWords.map(normalizeWord),
-      excludedWords: importedSettings.excludedWords.map(normalizeWord)
-    };
+    entries = [...mergedEntries.values()];
 
-    if (!persistEntries()) return;
+    if (data.wordSettings) {
+      wordSettings = {
+        trackedWords: Array.isArray(data.wordSettings.trackedWords)
+          ? data.wordSettings.trackedWords
+              .map(normalizeWord)
+              .filter(Boolean)
+          : [],
 
-    if (!saveWordSettings()) return;
+        excludedWords: Array.isArray(data.wordSettings.excludedWords)
+          ? data.wordSettings.excludedWords
+              .map(normalizeWord)
+              .filter(Boolean)
+          : []
+      };
+    }
 
-    render();
+    const entriesSaved = saveEntries();
+    const wordsSaved = saveWordSettings();
+
+    if (entriesSaved && wordsSaved) {
+      backupMessage.textContent =
+        "バックアップを読み込みました";
+
+      renderAll();
+    }
+  } catch (error) {
+    console.error(error);
 
     backupMessage.textContent =
-      `${importedEntries.length}件の日記と単語設定を読み込んだよ！`;
-  } catch {
-    backupMessage.textContent =
-      "読み込めなかったよ。正しいバックアップJSONか確認してね。";
-  } finally {
-    event.target.value = "";
+      "バックアップを読み込めませんでした。ファイルを確認してください。";
   }
+
+  importBackupInput.value = "";
+});
+
+
+/* =========================
+   全体の再描画
+========================= */
+
+function renderAll() {
+  renderStats();
+  renderRankingMonthOptions();
+  renderRanking();
+  renderWordSettings();
+  renderDiaryHistory();
 }
 
-document.getElementById("ranking-month")
-  .addEventListener("change", renderRanking);
 
-document.getElementById("ranking-mood")
-  .addEventListener("change", renderRanking);
+/* =========================
+   初期化
+========================= */
+
+function initializeApp() {
+  const today = getLocalDateString();
+
+  diaryDateInput.value = today;
+  diaryDateInput.max = today;
+
+  rankingMonthSelect.value = "all";
+
+  renderAll();
+  loadEntryIntoEditor(today);
+}
+
+initializeApp();
+```
