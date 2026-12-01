@@ -774,6 +774,53 @@ footer {
     grid-column: 1;
   }
 
+  .ranking-controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.ranking-controls select {
+  padding: 8px 12px;
+  border: 1px solid #d8d8d8;
+  border-radius: 10px;
+  background: white;
+  font-size: 14px;
+}
+
+.word-ranking {
+  padding-left: 0;
+  list-style: none;
+}
+
+.word-ranking li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  background: #fff;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.ranking-number {
+  font-weight: bold;
+  color: #7895a8;
+  width: 24px;
+}
+
+.ranking-word {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.ranking-count {
+  font-size: 13px;
+  color: #888;
+}
+
   .word-add-row .primary-button {
     grid-column: 2;
   }
