@@ -1039,3 +1039,9 @@ async function importBackup(event) {
     event.target.value = "";
   }
 }
+
+document.getElementById("ranking-month")
+  .addEventListener("change", renderRanking);
+
+document.getElementById("ranking-mood")
+  .addEventListener("change", renderRanking);
