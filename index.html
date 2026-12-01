@@ -145,9 +145,20 @@
         <input id="ranking-month" type="month">
       </div>
 
-      <ol id="word-ranking" class="word-ranking">
-        <li class="ranking-empty">日記を書くと、単語ランキングが表示されるよ。</li>
-      </ol>
+      <div class="word-ranking-group">
+  <h3>いい日 TOP10</h3>
+  <ol id="word-ranking-good" class="word-ranking"></ol>
+</div>
+
+<div class="word-ranking-group">
+  <h3>まぁまぁの日 TOP10</h3>
+  <ol id="word-ranking-normal" class="word-ranking"></ol>
+</div>
+
+<div class="word-ranking-group">
+  <h3>悪い日 TOP10</h3>
+  <ol id="word-ranking-bad" class="word-ranking"></ol>
+</div>
 
       <p class="ranking-note">
         ランキングの単語を押すと、その単語が使われた日記を探せるよ。
