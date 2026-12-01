@@ -382,22 +382,23 @@ function extractWords(text) {
 }
 
 
-// -----------------------------
-// 単語ランキング
-// -----------------------------
-
 function renderWordRanking() {
   const month = rankingMonth.value;
-  const list = document.getElementById("word-ranking");
-
-  list.replaceChildren();
 
   let targetEntries = entries;
 
-  // 今月ランキング
+  // 今月ランキングの場合
   if (rankingPeriod === "month") {
     if (!month) {
-      addRankingEmpty(list, "集計する月を選んでね。");
+      ["good", "normal", "bad"].forEach(mood => {
+        const list = document.getElementById(
+          `word-ranking-${mood}`
+        );
+
+        list.replaceChildren();
+        addRankingEmpty(list, "集計する月を選んでね。");
+      });
+
       return;
     }
 
@@ -406,74 +407,104 @@ function renderWordRanking() {
     );
   }
 
-  const counts = new Map();
   const excluded = new Set(wordSettings.excludedWords);
 
-  // 日記から単語を集計
-  targetEntries.forEach(entry => {
-    extractWords(entry.text).forEach(word => {
+  // 気分ごとのランキング設定
+  const moodGroups = [
+    {
+      mood: "good",
+      listId: "word-ranking-good"
+    },
+    {
+      mood: "normal",
+      listId: "word-ranking-normal"
+    },
+    {
+      mood: "bad",
+      listId: "word-ranking-bad"
+    }
+  ];
+
+  // 気分ごとにランキングを作成
+  moodGroups.forEach(group => {
+    const list = document.getElementById(group.listId);
+
+    list.replaceChildren();
+
+    // その気分の日記だけを対象にする
+    const moodEntries = targetEntries.filter(entry =>
+      entry.mood === group.mood
+    );
+
+    const counts = new Map();
+
+    // 日記から単語を集計
+    moodEntries.forEach(entry => {
+      extractWords(entry.text).forEach(word => {
+        if (excluded.has(word)) return;
+
+        counts.set(
+          word,
+          (counts.get(word) || 0) + 1
+        );
+      });
+    });
+
+    // 手動登録した単語もランキングに加える
+    wordSettings.trackedWords.forEach(word => {
       if (excluded.has(word)) return;
 
-      counts.set(word, (counts.get(word) || 0) + 1);
+      if (!counts.has(word)) {
+        counts.set(
+          word,
+          countWordInEntries(word, moodEntries)
+        );
+      }
     });
-  });
 
-  // 手動登録した単語もランキングに加える
-  wordSettings.trackedWords.forEach(word => {
-    if (excluded.has(word)) return;
+    // TOP10にする
+    const ranking = [...counts.entries()]
+      .sort((a, b) =>
+        b[1] - a[1] ||
+        a[0].localeCompare(b[0], "ja")
+      )
+      .slice(0, 10);
 
-    if (!counts.has(word)) {
-      counts.set(word, countWordInEntries(word, targetEntries));
+    if (ranking.length === 0) {
+      addRankingEmpty(
+        list,
+        "まだランキングに表示できる単語がないよ。"
+      );
+
+      return;
     }
-  });
 
-  const ranking = [...counts.entries()]
-    .sort((a, b) =>
-      b[1] - a[1] ||
-      a[0].localeCompare(b[0], "ja")
-    )
-    .slice(0, 30);
+    // ランキング表示
+    ranking.forEach(([word, count], index) => {
+      const item = document.createElement("li");
 
-  if (ranking.length === 0) {
-    addRankingEmpty(
-      list,
-      "まだランキングに表示できる単語がないよ。"
-    );
-    return;
-  }
+      const number = document.createElement("span");
+      number.className = "rank-number";
+      number.textContent = index + 1;
 
-  ranking.forEach(([word, count], index) => {
-    const item = document.createElement("li");
+      const label = document.createElement("span");
+      label.className = "rank-word";
+      label.textContent = word;
 
-    const number = document.createElement("span");
-    number.className = "rank-number";
-    number.textContent = index + 1;
+      const total = document.createElement("span");
+      total.className = "rank-count";
+      total.textContent = `${count}回`;
 
-    const label = document.createElement("span");
-    label.className = "rank-word";
-    label.textContent = word;
+      item.append(number, label, total);
 
-    const total = document.createElement("span");
-    total.className = "rank-count";
-    total.textContent = `${count}回`;
+      // 単語を押すと日記検索
+      item.addEventListener("click", () => {
+        searchWordInDiaries(word);
+      });
 
-    item.append(number, label, total);
-
-    item.addEventListener("click", () => {
-      searchWordInDiaries(word);
+      list.append(item);
     });
-
-    list.append(item);
   });
-}
-
-function addRankingEmpty(list, message) {
-  const item = document.createElement("li");
-
-  item.className = "ranking-empty";
-  item.textContent = message;
-
-  list.append(item);
 }
 
 
