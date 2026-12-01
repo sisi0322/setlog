@@ -621,55 +621,71 @@ function renderWordSettings() {
   );
 }
 
-function renderWordSettingList(elementId, words, type) {
-  const list = document.getElementById(elementId);
+function renderRanking() {
+  const rankingList = document.getElementById("word-ranking");
+  const selectedMonth = document.getElementById("ranking-month").value;
+  const selectedMood = document.getElementById("ranking-mood").value;
 
-  list.replaceChildren();
+  rankingList.innerHTML = "";
 
-  if (words.length === 0) {
-    const item = document.createElement("li");
+  let filteredEntries = entries.filter(entry => {
+    const monthMatches =
+      selectedMonth === "all" ||
+      entry.date.startsWith(selectedMonth);
 
-    item.className = "setting-empty";
-    item.textContent = "まだ登録されていないよ。";
+    const moodMatches =
+      selectedMood === "all" ||
+      entry.mood === selectedMood;
 
-    list.append(item);
+    return monthMatches && moodMatches;
+  });
+
+  const wordCounts = {};
+
+  filteredEntries.forEach(entry => {
+    const words = extractWords(entry.text);
+
+    words.forEach(word => {
+      wordCounts[word] = (wordCounts[word] || 0) + 1;
+    });
+  });
+
+  // 設定した単語もランキング対象にする
+  if (wordSettings && wordSettings.trackedWords) {
+    wordSettings.trackedWords.forEach(word => {
+      if (!(word in wordCounts)) {
+        wordCounts[word] = 0;
+      }
+    });
+  }
+
+  const ranking = Object.entries(wordCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10);
+
+  if (ranking.length === 0) {
+    rankingList.innerHTML = "<li>まだ単語がありません</li>";
     return;
   }
 
-  words.forEach(word => {
-    const item = document.createElement("li");
+  ranking.forEach(([word, count], index) => {
+    const li = document.createElement("li");
 
-    const label = document.createElement("span");
-    label.className = "setting-word";
-    label.textContent = word;
+    li.innerHTML = `
+      <span class="ranking-number">${index + 1}</span>
+      <span class="ranking-word"></span>
+      <span class="ranking-count">${count}回</span>
+    `;
 
-    const actions = document.createElement("div");
+    li.querySelector(".ranking-word").textContent = word;
 
-    const editButton = document.createElement("button");
-    editButton.className = "small-button";
-    editButton.type = "button";
-    editButton.textContent = "編集";
-
-    editButton.addEventListener("click", () => {
-      editWordSetting(word, type);
+    li.addEventListener("click", () => {
+      searchDiariesByWord(word);
     });
 
-    const deleteButton = document.createElement("button");
-    deleteButton.className = "small-button";
-    deleteButton.type = "button";
-    deleteButton.textContent = "削除";
-
-    deleteButton.addEventListener("click", () => {
-      deleteWordSetting(word, type);
-    });
-
-    actions.append(editButton, deleteButton);
-    item.append(label, actions);
-
-    list.append(item);
+    rankingList.appendChild(li);
   });
 }
-
 
 // -----------------------------
 // 単語設定の編集
